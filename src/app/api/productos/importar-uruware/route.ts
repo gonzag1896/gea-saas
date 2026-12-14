@@ -13,7 +13,10 @@ const MUESTRA = 40;
 // productos que solo están en Uruware). Al aplicar se vuelve a leer y planificar
 // el archivo en el servidor: nunca se confía en un plan armado por el navegador.
 export async function POST(req: Request) {
-  const resultado = await requirePermiso("productos", "modificar");
+  // La vista previa NO escribe: alcanza con poder ver productos (también en modo
+  // soporte). Aplicar los cambios exige el permiso de modificar, que el modo
+  // soporte nunca tiene.
+  const resultado = await requirePermiso("productos", "ver");
   if (!resultado.ok) return NextResponse.json({ error: "No autorizado." }, { status: resultado.status });
   const { ferreteriaId, usuarioId } = resultado.contexto;
 
@@ -23,6 +26,10 @@ export async function POST(req: Request) {
   if (archivo.size > MAX_BYTES_ARCHIVO) return NextResponse.json({ error: "El archivo es demasiado grande (máximo 5 MB)." }, { status: 400 });
   const aplicar = form?.get("aplicar") === "1";
   const crearNuevos = form?.get("crearNuevos") === "1";
+  if (aplicar) {
+    const modificar = await requirePermiso("productos", "modificar");
+    if (!modificar.ok) return NextResponse.json({ error: modificar.status === 403 ? "Solo se puede ver la vista previa: para aplicar los cambios hay que entrar con el usuario de la ferretería (no en modo soporte)." : "No autorizado." }, { status: modificar.status });
+  }
   if (aplicar && crearNuevos) {
     const crear = await requirePermiso("productos", "crear");
     if (!crear.ok) return NextResponse.json({ error: "No tenés permiso para crear productos." }, { status: 403 });

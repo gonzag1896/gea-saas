@@ -8,6 +8,7 @@ import { POST } from "./route";
 import { PATCH } from "./[id]/route";
 import { GET as BUSCAR } from "./buscar/route";
 import { GET as EXPORTAR } from "./exportar-uruware/route";
+import { POST as IMPORTAR } from "./importar-uruware/route";
 
 const mockAuth = auth as unknown as ReturnType<typeof vi.fn>;
 
@@ -188,6 +189,40 @@ describe("productos: datos para comprobantes y exportación para Uruware", () =>
       }
       mockAuth.mockResolvedValue(null);
       expect((await pedir("?moneda=UYU")).status).toBe(401);
+    });
+  });
+
+  describe("importar desde Uruware: modo soporte", () => {
+    const enviar = (aplicar: boolean, crearNuevos = false) => {
+      const fd = new FormData();
+      fd.set("archivo", new File(["INT1,imp-" + sufijo + ",Producto importado,N/A ,10.000000,3,,UYU,,\r\n"], "listado.txt"));
+      if (aplicar) fd.set("aplicar", "1");
+      if (crearNuevos) fd.set("crearNuevos", "1");
+      return IMPORTAR(new Request("http://test/api/productos/importar-uruware", { method: "POST", body: fd }));
+    };
+    const comoSoporte = () => mockAuth.mockResolvedValue({
+      user: { id: dueno.id, ferreteriaId: ferreteria.id, ferreteriaNombre: "", rol: "DUENO", isSuperAdmin: true, soporte: true, emitidoEn: Date.now() },
+    });
+
+    it("en soporte se puede ver la vista previa, pero no aplicar (y no se escribe nada)", async () => {
+      comoSoporte();
+      const vista = await enviar(false);
+      expect(vista.status).toBe(200);
+      expect((await vista.json()).aplicado).toBe(false);
+
+      const aplicar = await enviar(true);
+      expect(aplicar.status).toBe(403);
+      expect((await aplicar.json()).error).toMatch(/vista previa/);
+      expect(await prisma.producto.count({ where: { ferreteriaId: ferreteria.id, codigo: `imp-${sufijo}` } })).toBe(0);
+    });
+
+    it("el dueño sí aplica; sin sesión, 401", async () => {
+      sesionDe(dueno.id, ferreteria.id, "DUENO");
+      const res = await enviar(true, true);
+      expect(res.status).toBe(200);
+      expect(await prisma.producto.count({ where: { ferreteriaId: ferreteria.id, codigo: `imp-${sufijo}` } })).toBe(1);
+      mockAuth.mockResolvedValue(null);
+      expect((await enviar(false)).status).toBe(401);
     });
   });
 });
