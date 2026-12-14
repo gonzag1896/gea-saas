@@ -312,6 +312,15 @@ model Producto {
   // interno de catálogo, obligatorio y el que ya se usa en toda la app).
   codigoBarras   String?
   descripcion    String
+  // Datos para emitir comprobantes (el listado se exporta en el formato de
+  // importación de Uruware, ver src/lib/uruware.ts):
+  //  - unidadMedida: 1 a 4 caracteres (UN, KG, MT, LT, N/A...). "N/A" = sin unidad.
+  //  - ivaDefecto: el IVA que se sugiere al cargar este producto en una venta;
+  //    siempre se puede cambiar en la propia línea. Hoy solo Exento o 22%.
+  //  - descripcionAdicional: texto libre que acompaña al nombre en el comprobante.
+  unidadMedida         String  @default("N/A")
+  ivaDefecto           TipoIva @default(TOTAL)
+  descripcionAdicional String?
   subCategoriaId String
   marcaId        String
 
@@ -873,15 +882,15 @@ model CierreCaja {
   montoInicialUYU       Decimal @default(0) @db.Decimal(12, 2)
   montoInicialUSD       Decimal @default(0) @db.Decimal(12, 2)
   totalVentasContadoUYU Decimal @db.Decimal(12, 2)
-  totalVentasContadoUSD Decimal @db.Decimal(12, 2)
+  totalVentasContadoUSD Decimal @default(0) @db.Decimal(12, 2)
   totalCobrosContadoUYU Decimal @db.Decimal(12, 2)
-  totalCobrosContadoUSD Decimal @db.Decimal(12, 2)
+  totalCobrosContadoUSD Decimal @default(0) @db.Decimal(12, 2)
   totalEsperadoUYU      Decimal @db.Decimal(12, 2)
-  totalEsperadoUSD      Decimal @db.Decimal(12, 2)
+  totalEsperadoUSD      Decimal @default(0) @db.Decimal(12, 2)
   totalContadoUYU       Decimal @db.Decimal(12, 2)
-  totalContadoUSD       Decimal @db.Decimal(12, 2)
+  totalContadoUSD       Decimal @default(0) @db.Decimal(12, 2)
   diferenciaUYU         Decimal @db.Decimal(12, 2)
-  diferenciaUSD         Decimal @db.Decimal(12, 2)
+  diferenciaUSD         Decimal @default(0) @db.Decimal(12, 2)
   observaciones         String?
 
   registradoPorUsuarioId  String?

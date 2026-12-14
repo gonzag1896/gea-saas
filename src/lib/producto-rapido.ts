@@ -8,7 +8,7 @@ const CATEGORIA_PENDIENTE = "Otros";
 const SUBCATEGORIA_PENDIENTE = "Sin clasificar";
 const MARCA_PENDIENTE = "Sin marca (a revisar)";
 
-async function obtenerSubCategoriaPendiente(ferreteriaId: string) {
+export async function obtenerSubCategoriaPendiente(ferreteriaId: string) {
   const categoria = await prisma.categoria.upsert({
     where: { ferreteriaId_nombre: { ferreteriaId, nombre: CATEGORIA_PENDIENTE } },
     update: {},
@@ -21,7 +21,7 @@ async function obtenerSubCategoriaPendiente(ferreteriaId: string) {
   });
 }
 
-async function obtenerMarcaPendiente(ferreteriaId: string) {
+export async function obtenerMarcaPendiente(ferreteriaId: string) {
   return prisma.marca.upsert({
     where: { ferreteriaId_nombre: { ferreteriaId, nombre: MARCA_PENDIENTE } },
     update: {},

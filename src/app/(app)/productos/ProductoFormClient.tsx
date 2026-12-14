@@ -25,7 +25,14 @@ type Producto = {
   precioVenta: string;
   stockMinimo: number;
   activo: boolean;
+  unidadMedida: string;
+  ivaDefecto: "EXENTO" | "TOTAL";
+  descripcionAdicional: string | null;
 };
+
+// Largo máximo del nombre en los comprobantes (Uruware): pasado esto, al
+// exportar el nombre se corta y el completo va en la descripción adicional.
+const LARGO_NOMBRE_COMPROBANTE = 80;
 
 export function ProductoFormClient({
   producto,
@@ -56,6 +63,9 @@ export function ProductoFormClient({
   const [precioVenta, setPrecioVenta] = useState(producto?.precioVenta ?? "");
   const [preciosPorLista, setPreciosPorLista] = useState(preciosPorListaIniciales);
   const [stockMinimo, setStockMinimo] = useState(String(producto?.stockMinimo ?? 0));
+  const [unidadMedida, setUnidadMedida] = useState(producto?.unidadMedida ?? "N/A");
+  const [ivaDefecto, setIvaDefecto] = useState<"EXENTO" | "TOTAL">(producto?.ivaDefecto ?? "TOTAL");
+  const [descripcionAdicional, setDescripcionAdicional] = useState(producto?.descripcionAdicional ?? "");
   const [activo, setActivo] = useState(producto?.activo ?? true);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -74,6 +84,9 @@ export function ProductoFormClient({
           marcaId,
           moneda,
           stockMinimo: Number(stockMinimo),
+          unidadMedida,
+          ivaDefecto,
+          descripcionAdicional,
           ...(puedeEditarPrecios ? { precioCosto: Number(precioCosto), precioVenta: Number(precioVenta) } : {}),
           ...(puedeEliminar ? { activo } : {}),
         }
@@ -87,6 +100,9 @@ export function ProductoFormClient({
           precioCosto: precioCosto ? Number(precioCosto) : undefined,
           precioVenta: precioVenta ? Number(precioVenta) : undefined,
           stockMinimo: Number(stockMinimo),
+          unidadMedida,
+          ivaDefecto,
+          descripcionAdicional,
         };
 
     const res = await fetch(esEdicion ? `/api/productos/${producto.id}` : "/api/productos", {
@@ -147,8 +163,41 @@ export function ProductoFormClient({
           </div>
 
           <FormField label="Descripción" required>
-            <Input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Ej: Latex interior blanco 4L" required />
+            <>
+              <Input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} placeholder="Ej: Latex interior blanco 4L" required />
+              {descripcion.trim().length > LARGO_NOMBRE_COMPROBANTE && (
+                <FieldHint>
+                  Tiene {descripcion.trim().length} caracteres. En los comprobantes (Uruware) el nombre admite hasta {LARGO_NOMBRE_COMPROBANTE}: al exportar se corta
+                  y el nombre completo pasa a la descripción adicional. Conviene acortarlo.
+                </FieldHint>
+              )}
+            </>
           </FormField>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <FormField label="Unidad de medida">
+              <>
+                <Input
+                  value={unidadMedida} maxLength={4} required
+                  onChange={(e) => setUnidadMedida(e.target.value.toUpperCase())}
+                  placeholder="N/A"
+                />
+                <FieldHint>Hasta 4 letras: UN, KG, MT, LT… N/A si no corresponde.</FieldHint>
+              </>
+            </FormField>
+            <FormField label="IVA">
+              <>
+                <Select value={ivaDefecto} onChange={(e) => setIvaDefecto(e.target.value as "EXENTO" | "TOTAL")}>
+                  <option value="TOTAL">22% (tasa básica)</option>
+                  <option value="EXENTO">Exento</option>
+                </Select>
+                <FieldHint>Es el que se sugiere al venderlo; se puede cambiar en cada venta.</FieldHint>
+              </>
+            </FormField>
+            <FormField label="Descripción adicional">
+              <Input value={descripcionAdicional} maxLength={1000} onChange={(e) => setDescripcionAdicional(e.target.value)} placeholder="Opcional" />
+            </FormField>
+          </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label="Familia" required>

@@ -13,6 +13,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Table } from "@/components/ui/Table";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ProductoAutocomplete, type ProductoOpcion } from "@/components/ui/ProductoAutocomplete";
+import { AsociarCodigoBarras } from "@/components/ui/AsociarCodigoBarras";
 
 type ProveedorOpcion = { id: string; nombre: string };
 type Linea = { productoId: string; nombre: string; cantidad: string; costoUnitario: string; descuento: string; tipoIva: "EXENTO" | "TOTAL"; moneda: "UYU" | "USD" };
@@ -50,6 +51,8 @@ export function CompraFormClient({
   });
   const [codigoEscaneado, setCodigoEscaneado] = useState("");
   const [errorEscaneo, setErrorEscaneo] = useState<string | null>(null);
+  // Código escaneado que ningún producto tiene: se ofrece asociarlo a uno.
+  const [codigoSinAsociar, setCodigoSinAsociar] = useState<string | null>(null);
   const inputEscaneoRef = useRef<HTMLInputElement>(null);
   const inputCostoRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,12 +86,16 @@ export function CompraFormClient({
     const res = await fetch(`/api/productos/buscar?${new URLSearchParams({ codigoBarras: codigo })}`);
     const producto: ProductoOpcion | undefined = res.ok ? (await res.json()).productos[0] : undefined;
     if (!producto) {
-      setErrorEscaneo(res.ok ? `Ningún producto tiene el código de barras "${codigo}".` : "No se pudo buscar el producto. Probá de nuevo.");
+      // Código desconocido: en vez de solo avisar, se ofrece asociarlo a un
+      // producto (el catálogo aprende los códigos al escanearlos).
+      setCodigoSinAsociar(res.ok ? codigo : null);
+      setErrorEscaneo(res.ok ? null : "No se pudo buscar el producto. Probá de nuevo.");
       setCodigoEscaneado("");
       return;
     }
 
     setErrorEscaneo(null);
+    setCodigoSinAsociar(null);
     elegirProducto(producto);
     setCodigoEscaneado("");
     inputCostoRef.current?.focus();
@@ -197,6 +204,20 @@ export function CompraFormClient({
               />
             </FormField>
             {errorEscaneo && <p className="text-sm text-danger">{errorEscaneo}</p>}
+            {codigoSinAsociar && (
+              <AsociarCodigoBarras
+                codigo={codigoSinAsociar}
+                onAsociado={(p) => {
+                  setCodigoSinAsociar(null);
+                  elegirProducto(p);
+                  inputCostoRef.current?.focus();
+                }}
+                onCancelar={() => {
+                  setCodigoSinAsociar(null);
+                  inputEscaneoRef.current?.focus();
+                }}
+              />
+            )}
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <ScanBarcode className="h-3.5 w-3.5" /> Elige el producto — completá el costo unitario y tocá Agregar.
             </p>

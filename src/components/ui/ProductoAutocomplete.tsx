@@ -13,6 +13,8 @@ export type ProductoOpcion = {
   precioVenta: string;
   precioDeLista?: boolean;
   stockActual: number;
+  // IVA con el que se sugiere vender el producto (editable en la línea).
+  ivaDefecto?: "EXENTO" | "TOTAL";
 };
 
 // Buscador de productos por código o nombre, con el stock a la vista.

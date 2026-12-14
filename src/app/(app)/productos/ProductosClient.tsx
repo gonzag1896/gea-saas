@@ -10,6 +10,8 @@ import { DataTable, type DataTableServidor } from "@/components/ui/DataTable";
 import { ActivoBadge, Badge } from "@/components/ui/Badge";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { ExportarUruware } from "@/components/ui/ExportarUruware";
+import { ImportarUruware } from "@/components/ui/ImportarUruware";
 
 type Producto = {
   id: string;
@@ -95,11 +97,17 @@ export function ProductosClient({
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Productos"
-        action={puedeCrear && (
-          <Button onClick={() => router.push("/productos/nuevo")}>
-            <Plus className="h-4 w-4" /> Nuevo producto
-          </Button>
-        )}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportarUruware />
+            {puedeEditar && <ImportarUruware />}
+            {puedeCrear && (
+              <Button onClick={() => router.push("/productos/nuevo")}>
+                <Plus className="h-4 w-4" /> Nuevo producto
+              </Button>
+            )}
+          </div>
+        }
       />
 
       {error && <Alert>{error}</Alert>}

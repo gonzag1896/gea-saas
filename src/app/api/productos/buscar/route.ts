@@ -36,7 +36,7 @@ export async function GET(req: Request) {
 
   const productos = await prisma.producto.findMany({
     where: { ferreteriaId: contexto.ferreteriaId, activo: true, ...filtro },
-    select: { id: true, codigo: true, codigoBarras: true, descripcion: true, moneda: true, precioVenta: true, stockActual: true },
+    select: { id: true, codigo: true, codigoBarras: true, descripcion: true, moneda: true, precioVenta: true, stockActual: true, ivaDefecto: true },
     orderBy: { descripcion: "asc" },
     take: LIMITE,
   });

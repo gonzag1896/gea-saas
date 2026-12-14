@@ -43,6 +43,10 @@ export async function POST(req: Request) {
         precioVenta: parsed.data.precioVenta,
         stockMinimo: parsed.data.stockMinimo,
         observaciones: parsed.data.observaciones,
+        // Sin valor, la base pone los de siempre: unidad N/A e IVA 22%.
+        unidadMedida: parsed.data.unidadMedida,
+        ivaDefecto: parsed.data.ivaDefecto,
+        descripcionAdicional: parsed.data.descripcionAdicional?.trim() || undefined,
       },
     });
     return NextResponse.json({ producto }, { status: 201 });

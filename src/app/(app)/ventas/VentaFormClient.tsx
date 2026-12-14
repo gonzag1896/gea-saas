@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PromptDialog } from "@/components/ui/PromptDialog";
 import { ClienteAutocomplete } from "@/components/ui/ClienteAutocomplete";
 import { ProductoAutocomplete, type ProductoOpcion } from "@/components/ui/ProductoAutocomplete";
+import { AsociarCodigoBarras } from "@/components/ui/AsociarCodigoBarras";
 import { ordenarPorNombre } from "@/lib/ordenar";
 
 type ClienteOpcion = { id: string; nombre: string; rut?: string | null; listaPrecioId: string | null };
@@ -56,10 +57,12 @@ export function VentaFormClient({
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [productoActual, setProductoActual] = useState<ProductoOpcion | null>(null);
   const [lineaActual, setLineaActual] = useState<Linea>({
-    productoId: "", nombre: "", cantidad: "1", precio: "", descuento: "0", tipoIva: "EXENTO", moneda: "UYU",
+    productoId: "", nombre: "", cantidad: "1", precio: "", descuento: "0", tipoIva: "TOTAL", moneda: "UYU",
   });
   const [codigoEscaneado, setCodigoEscaneado] = useState("");
   const [errorEscaneo, setErrorEscaneo] = useState<string | null>(null);
+  // Código escaneado que ningún producto tiene: se ofrece asociarlo a uno.
+  const [codigoSinAsociar, setCodigoSinAsociar] = useState<string | null>(null);
   const inputEscaneoRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -73,7 +76,7 @@ export function VentaFormClient({
     // de volver a tocar "Agregar" (se corría el riesgo de duplicar la
     // línea sin querer).
     setProductoActual(null);
-    setLineaActual({ productoId: "", nombre: "", cantidad: "1", precio: "", descuento: "0", tipoIva: "EXENTO", moneda: "UYU" });
+    setLineaActual({ productoId: "", nombre: "", cantidad: "1", precio: "", descuento: "0", tipoIva: "TOTAL", moneda: "UYU" });
   }
 
   // La lista de precio aplicable es la del cliente elegido: el servidor
@@ -106,7 +109,7 @@ export function VentaFormClient({
 
   function elegirProducto(p: ProductoOpcion) {
     setProductoActual(p);
-    setLineaActual((l) => ({ ...l, productoId: p.id, nombre: `${p.codigo} — ${p.descripcion}`, precio: p.precioVenta, moneda: p.moneda }));
+    setLineaActual((l) => ({ ...l, productoId: p.id, nombre: `${p.codigo} — ${p.descripcion}`, precio: p.precioVenta, moneda: p.moneda, tipoIva: p.ivaDefecto ?? "TOTAL" }));
   }
 
   // Un lector de código de barras USB actúa como teclado: tipea el código
@@ -124,15 +127,23 @@ export function VentaFormClient({
     const res = await fetch(`/api/productos/buscar?${params}`);
     const producto: ProductoOpcion | undefined = res.ok ? (await res.json()).productos[0] : undefined;
     if (!producto) {
-      setErrorEscaneo(res.ok ? `Ningún producto tiene el código de barras "${codigo}".` : "No se pudo buscar el producto. Probá de nuevo.");
+      // Código desconocido: en vez de solo avisar, se ofrece asociarlo a un
+      // producto (el catálogo aprende los códigos al escanearlos).
+      setCodigoSinAsociar(res.ok ? codigo : null);
+      setErrorEscaneo(res.ok ? null : "No se pudo buscar el producto. Probá de nuevo.");
       setCodigoEscaneado("");
       return;
     }
 
     setErrorEscaneo(null);
-    setLineas((prev) => [...prev, { productoId: producto.id, nombre: `${producto.codigo} — ${producto.descripcion}`, cantidad: "1", precio: producto.precioVenta || "0", descuento: "0", tipoIva: "EXENTO", moneda: producto.moneda }]);
+    setCodigoSinAsociar(null);
+    agregarLineaEscaneada(producto);
     setCodigoEscaneado("");
     inputEscaneoRef.current?.focus();
+  }
+
+  function agregarLineaEscaneada(producto: ProductoOpcion) {
+    setLineas((prev) => [...prev, { productoId: producto.id, nombre: `${producto.codigo} — ${producto.descripcion}`, cantidad: "1", precio: producto.precioVenta || "0", descuento: "0", tipoIva: producto.ivaDefecto ?? "TOTAL", moneda: producto.moneda }]);
   }
 
   function quitarLinea(i: number) {
@@ -274,6 +285,21 @@ export function VentaFormClient({
               />
             </FormField>
             {errorEscaneo && <p className="text-sm text-danger">{errorEscaneo}</p>}
+            {codigoSinAsociar && (
+              <AsociarCodigoBarras
+                codigo={codigoSinAsociar}
+                listaPrecioId={listaPrecioId}
+                onAsociado={(p) => {
+                  setCodigoSinAsociar(null);
+                  agregarLineaEscaneada(p);
+                  inputEscaneoRef.current?.focus();
+                }}
+                onCancelar={() => {
+                  setCodigoSinAsociar(null);
+                  inputEscaneoRef.current?.focus();
+                }}
+              />
+            )}
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <ScanBarcode className="h-3.5 w-3.5" /> Agrega la línea directo, con el precio de venta actual del producto.
             </p>

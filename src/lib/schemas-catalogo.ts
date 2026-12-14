@@ -37,6 +37,20 @@ export const crearProductoRapidoSchema = z.object({
   descripcion: z.string().min(1, "El nombre es obligatorio.").max(200),
 });
 
+// Datos del producto para emitir comprobantes (listado en formato Uruware).
+// La unidad de medida es de 1 a 4 caracteres y se guarda en mayúsculas.
+const datosParaComprobantes = {
+  unidadMedida: z
+    .string()
+    .trim()
+    .min(1, "La unidad de medida no puede quedar vacía (usá N/A si no corresponde).")
+    .max(4, "La unidad de medida admite hasta 4 caracteres.")
+    .transform((u) => u.toUpperCase())
+    .optional(),
+  ivaDefecto: z.enum(["EXENTO", "TOTAL"]).optional(),
+  descripcionAdicional: z.string().max(1000, "La descripción adicional admite hasta 1000 caracteres.").optional(),
+};
+
 export const crearProductoSchema = z.object({
   codigo: z.string().min(1, "El código es obligatorio."),
   codigoBarras: z.string().optional(),
@@ -48,6 +62,7 @@ export const crearProductoSchema = z.object({
   precioVenta: z.number().nonnegative().optional(),
   stockMinimo: z.number().int().nonnegative().optional(),
   observaciones: z.string().optional(),
+  ...datosParaComprobantes,
 });
 
 // Separado en dos: cambiar precio es un evento auditado y un permiso
@@ -63,6 +78,7 @@ export const modificarProductoGeneralSchema = z.object({
   stockMinimo: z.number().int().nonnegative().optional(),
   observaciones: z.string().optional(),
   activo: z.boolean().optional(),
+  ...datosParaComprobantes,
 });
 export const modificarProductoPrecioSchema = z.object({
   precioCosto: z.number().nonnegative().optional(),

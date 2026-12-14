@@ -52,6 +52,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     // string vacío, para no chocar contra el UNIQUE si dos productos
     // limpian el código de barras.
     ...(parsedGeneral?.data.codigoBarras !== undefined ? { codigoBarras: parsedGeneral.data.codigoBarras || null } : {}),
+    // Igual criterio: "" limpia la descripción adicional (NULL).
+    ...(parsedGeneral?.data.descripcionAdicional !== undefined ? { descripcionAdicional: parsedGeneral.data.descripcionAdicional.trim() || null } : {}),
     ...(tieneCambioActivo ? { activo: activo as boolean } : {}),
   };
 
