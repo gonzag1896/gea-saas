@@ -120,8 +120,8 @@ describe("productos: datos para comprobantes y exportación para Uruware", () =>
 
   describe("exportar para Uruware", () => {
     const pedir = (consulta: string) => EXPORTAR(new Request(`http://test/api/productos/exportar-uruware${consulta}`));
-    const exportar = async (moneda: "UYU" | "USD" = "UYU") => {
-      const res = await pedir(`?moneda=${moneda}`);
+    const exportar = async (moneda?: "UYU" | "USD") => {
+      const res = await pedir(moneda ? `?moneda=${moneda}` : "");
       return { res, texto: res.status === 200 ? await res.text() : "" };
     };
 
@@ -144,41 +144,43 @@ describe("productos: datos para comprobantes y exportación para Uruware", () =>
       const { res, texto } = await exportar();
       expect(res.status).toBe(200);
       expect(res.headers.get("Content-Type")).toContain("text/plain; charset=utf-8");
-      expect(res.headers.get("Content-Disposition")).toMatch(/^attachment; filename="productos-uruware-pesos-\d{4}-\d{2}-\d{2}\.txt"$/);
+      expect(res.headers.get("Content-Disposition")).toMatch(/^attachment; filename="productos-uruware-\d{4}-\d{2}-\d{2}\.txt"$/);
 
       expect(texto.endsWith("\r\n")).toBe(true);
       const lineas = texto.split("\r\n").slice(0, -1);
-      expect(lineas.every((l) => l.split(";").length === 7)).toBe(true);
+      expect(lineas.every((l) => l.split(";").length === 8)).toBe(true);
       expect(texto.charCodeAt(0)).not.toBe(0xfeff); // sin BOM
 
-      expect(lineas).toContain(`INT1;${unico}-A;Bolso de herramientas 19" 0,50 L;UN;359.83;3;`);
-      expect(lineas).toContain(`INT1;${unico}-B;Cable exento;MT;100;1;rollo`);
+      expect(lineas).toContain(`INT1;${unico}-A;Bolso de herramientas 19" 0,50 L;UN;359.83;3;;UYU`);
+      expect(lineas).toContain(`INT1;${unico}-B;Cable exento;MT;100;1;rollo;UYU`);
       expect(texto).not.toContain(`${unico}-C`); // dado de baja
       expect(texto).not.toContain("AJENO"); // otra ferretería
-      expect(texto).not.toContain(`${unico}-D`); // en dólares: va en el otro archivo
-      expect(Number(res.headers.get("X-Nombres-Cortados"))).toBe(0);
+      const dolares = lineas.find((l) => l.includes(`${unico}-D`))!.split(";");
+      expect(dolares[7]).toBe("USD"); // un solo archivo: el producto en dólares viaja con su moneda
+      expect(dolares[2]).toHaveLength(80);
+      expect(Number(res.headers.get("X-Nombres-Cortados"))).toBeGreaterThanOrEqual(1);
       expect(Number(res.headers.get("X-Productos-Exportados"))).toBe(lineas.length);
     });
 
-    it("los productos en dólares salen en su propio archivo, con el nombre largo cortado a 80", async () => {
+    it("con ?moneda= se puede bajar solo un lote (para probar), con el nombre largo cortado a 80", async () => {
       sesionDe(dueno.id, ferreteria.id, "DUENO");
       const { res, texto } = await exportar("USD");
       expect(res.headers.get("Content-Disposition")).toMatch(/filename="productos-uruware-dolares-/);
       const larga = texto.split("\r\n").find((l) => l.includes(`EXP-${sufijo}-D`))!.split(";");
       expect(larga[2]).toHaveLength(80);
       expect(larga[6]).toBe("N".repeat(95)); // el nombre completo quedó en la descripción adicional
+      expect(larga[7]).toBe("USD");
       expect(texto).not.toContain(`EXP-${sufijo}-A`);
       expect(Number(res.headers.get("X-Nombres-Cortados"))).toBeGreaterThanOrEqual(1);
     });
 
-    it("el resumen cuenta por moneda, y sin moneda válida no descarga nada", async () => {
+    it("el resumen cuenta por moneda, y una moneda inválida no descarga nada", async () => {
       sesionDe(dueno.id, ferreteria.id, "DUENO");
       const resumen = await (await pedir("?resumen=1")).json();
       expect(resumen.total).toBe(resumen.pesos.productos + resumen.dolares.productos);
       expect(resumen.dolares.productos).toBeGreaterThanOrEqual(1);
       expect(resumen.dolares.nombresCortados).toBeGreaterThanOrEqual(1);
       expect(resumen.pesos.exentos).toBeGreaterThanOrEqual(1);
-      expect((await pedir("")).status).toBe(400);
       expect((await pedir("?moneda=EUR")).status).toBe(400);
     });
 
@@ -188,7 +190,7 @@ describe("productos: datos para comprobantes y exportación para Uruware", () =>
         expect((await exportar()).res.status).toBe(200);
       }
       mockAuth.mockResolvedValue(null);
-      expect((await pedir("?moneda=UYU")).status).toBe(401);
+      expect((await pedir("")).status).toBe(401);
     });
   });
 

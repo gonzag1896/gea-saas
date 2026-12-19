@@ -13,19 +13,18 @@ function Fila({ etiqueta, valor }: { etiqueta: string; valor: number }) {
   return <li className="flex justify-between gap-4"><span className="text-muted-foreground">{etiqueta}</span><span className="tabular-nums">{valor}</span></li>;
 }
 
-function Bloque({ titulo, parte, moneda, nota }: { titulo: string; parte: Parte; moneda: "UYU" | "USD"; nota?: string }) {
+function Bloque({ titulo, parte, moneda }: { titulo: string; parte: Parte; moneda: "UYU" | "USD" }) {
   return (
-    <section className="flex flex-col gap-2 rounded-md border border-border p-3">
+    <section className="flex flex-col gap-1 rounded-md border border-border p-3">
       <h3 className="font-medium">{titulo}: {parte.productos} productos</h3>
       <ul className="flex flex-col gap-0.5 text-xs">
         <Fila etiqueta="Con IVA exento" valor={parte.exentos} />
         <Fila etiqueta="Nombre de más de 80 letras (se corta; el completo va en la descripción)" valor={parte.nombresCortados} />
         <Fila etiqueta="Sin precio (salen sin precio)" valor={parte.sinPrecio} />
       </ul>
-      {nota && <p className="text-xs text-muted-foreground">{nota}</p>}
-      <Button variant="outline" disabled={parte.productos === 0} onClick={() => { window.location.href = `/api/productos/exportar-uruware?moneda=${moneda}`; }}>
-        <FileDown className="h-4 w-4" /> Descargar archivo {moneda === "UYU" ? "en pesos" : "en dólares"}
-      </Button>
+      <button type="button" className="mt-1 self-start text-xs text-muted-foreground underline" disabled={parte.productos === 0} onClick={() => { window.location.href = `/api/productos/exportar-uruware?moneda=${moneda}`; }}>
+        Descargar solo {moneda === "UYU" ? "los de pesos" : "los de dólares"} (para probar con un lote chico)
+      </button>
     </section>
   );
 }
@@ -53,10 +52,12 @@ export function ExportarUruware() {
           {!resumen && !error && <p className="text-muted-foreground">Preparando el resumen…</p>}
           {resumen && (
             <>
-              <p>Se exportan los <b>{resumen.total}</b> productos activos, en dos archivos porque Uruware no recibe la moneda al importar. En Uruware: <i>Productos y servicios → Importar → Seleccionar archivo</i>, y elegí el punto y coma (;) como separador.</p>
+              <p>Se exportan los <b>{resumen.total}</b> productos activos en un solo archivo. Cada línea lleva su moneda (pesos o dólares) al final. En Uruware: <i>Productos y servicios → Importar → Seleccionar archivo</i>, y elegí el punto y coma (;) como separador.</p>
+              <Button disabled={resumen.total === 0} onClick={() => { window.location.href = "/api/productos/exportar-uruware"; }}>
+                <FileDown className="h-4 w-4" /> Descargar archivo para Uruware
+              </Button>
               <Bloque titulo="Pesos" parte={resumen.pesos} moneda="UYU" />
-              <Bloque titulo="Dólares" parte={resumen.dolares} moneda="USD"
-                nota="Uruware tomaría estos precios como si fueran pesos. Importalos solo si después vas a indicarles la moneda en Uruware; conviene probar primero con 2 o 3 productos." />
+              <Bloque titulo="Dólares" parte={resumen.dolares} moneda="USD" />
             </>
           )}
         </div>

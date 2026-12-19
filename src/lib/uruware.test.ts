@@ -8,13 +8,19 @@ const base: ProductoParaUruware = {
   precioVenta: "359.83",
   ivaDefecto: "TOTAL",
   descripcionAdicional: null,
+  moneda: "UYU",
 };
 const linea = (p: Partial<ProductoParaUruware> = {}) => lineaUruware({ ...base, ...p }).linea;
 
 describe("formato de importación de Uruware", () => {
-  it("arma la línea con las 7 columnas en el orden de Uruware", () => {
-    expect(linea()).toBe("INT1;ferre 00654;zocalo autoadhesivo marron;N/A;359.83;3;");
-    expect(linea().split(";")).toHaveLength(7);
+  it("arma la línea con las 8 columnas en el orden de Uruware (la moneda va al final)", () => {
+    expect(linea()).toBe("INT1;ferre 00654;zocalo autoadhesivo marron;N/A;359.83;3;;UYU");
+    expect(linea().split(";")).toHaveLength(8);
+  });
+
+  it("la moneda sale como UYU o USD en la última columna", () => {
+    expect(linea({ moneda: "USD" }).split(";")[7]).toBe("USD");
+    expect(linea().split(";")[7]).toBe("UYU");
   });
 
   it("IVA: exento = 1, 22% = 3", () => {
@@ -26,12 +32,12 @@ describe("formato de importación de Uruware", () => {
   it("conserva las comillas de pulgada, las comas y los acentos tal cual", () => {
     const l = linea({ descripcion: 'BOLSO DE HERRAMIENTAS 19" ESTAÑO 0,50 L' });
     expect(l.split(";")[2]).toBe('BOLSO DE HERRAMIENTAS 19" ESTAÑO 0,50 L');
-    expect(l.split(";")).toHaveLength(7);
+    expect(l.split(";")).toHaveLength(8);
   });
 
   it("un ';' en el nombre no corre las columnas: se reemplaza por ','", () => {
     const l = linea({ descripcion: "tornillo; cabeza plana", descripcionAdicional: "x;y" });
-    expect(l.split(";")).toHaveLength(7);
+    expect(l.split(";")).toHaveLength(8);
     expect(l.split(";")[2]).toBe("tornillo, cabeza plana");
     expect(l.split(";")[6]).toBe("x,y");
   });

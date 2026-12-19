@@ -1,8 +1,10 @@
 // Exportación del listado de productos en el formato de importación de Uruware
 // (pantalla "Procesar Archivo" -> "Ver formato"). Una línea por producto, sin
 // encabezado, columnas separadas por ";":
-//   TipoCodigo ; Codigo ; Nombre ; UnidadMedida ; PrecioUnitario ; IndFacturacion ; DescrAdicional
-// Solo Nombre es obligatorio en Uruware.
+//   TipoCodigo ; Codigo ; Nombre ; UnidadMedida ; PrecioUnitario ; IndFacturacion ; DescrAdicional ; Moneda
+// Solo Nombre es obligatorio en Uruware. La 8ª columna (Moneda, UYU o USD) no
+// figura en el manual v2.21 pero la mesa de ayuda de Uruware confirmó (18/12/2026)
+// que va al final, p. ej.: INT1;AGROXXI 005;MALLA 1.80X 25M;N/A;3524.59;3;;UYU
 //
 // Decisiones (ver también la memoria del proyecto sobre Uruware):
 //  - Separador ";" y no ",": las comas y las comillas de pulgada (19") son
@@ -13,9 +15,8 @@
 //    estándar DGI e-Factura (NO confirmados en la documentación de Uruware).
 //    Si el nombre es más largo se corta y el nombre completo pasa a la
 //    descripción adicional.
-//  - El formato de importación NO tiene columna de moneda (manual UCFE, sección
-//    7.3.1.3): el precio sale tal cual, en la moneda del producto. Por eso la
-//    exportación entrega pesos y dólares en archivos separados.
+//  - Moneda: UYU o USD del producto, como última columna. Si el archivo no la
+//    trae, Uruware obliga a cargarla a mano producto por producto.
 export const SEPARADOR = ";";
 export const LARGO_NOMBRE = 80;
 export const LARGO_UNIDAD = 4;
@@ -28,6 +29,7 @@ export type ProductoParaUruware = {
   precioVenta: number | string | { toString(): string };
   ivaDefecto: "EXENTO" | "TOTAL";
   descripcionAdicional: string | null;
+  moneda: "UYU" | "USD";
 };
 
 // Espacios múltiples y bordes fuera; y nada que pueda romper una línea o una
@@ -58,7 +60,7 @@ export function lineaUruware(p: ProductoParaUruware): { linea: string; nombreCor
   const precio = Number(p.precioVenta.toString());
   const precioTexto = Number.isFinite(precio) && precio > 0 ? String(Math.round(precio * 100) / 100) : "";
 
-  const campos = [TIPO_CODIGO, limpiar(p.codigo), nombre, normalizarUnidad(p.unidadMedida), precioTexto, String(indFacturacion(p.ivaDefecto)), adicional];
+  const campos = [TIPO_CODIGO, limpiar(p.codigo), nombre, normalizarUnidad(p.unidadMedida), precioTexto, String(indFacturacion(p.ivaDefecto)), adicional, p.moneda === "USD" ? "USD" : "UYU"];
   return { linea: campos.join(SEPARADOR), nombreCortado };
 }
 

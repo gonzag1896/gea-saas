@@ -6,12 +6,12 @@ import { archivoUruware, lineaUruware } from "@/lib/uruware";
 // Listado de productos ACTIVOS de la ferretería en el formato de importación de
 // Uruware (ver src/lib/uruware.ts). Mismo permiso que ver el listado de productos.
 //
-// El formato de importación de Uruware NO tiene columna de moneda (manual UCFE,
-// sección 7.3.1.3), así que los productos en pesos y en dólares salen en
-// archivos separados: así nunca se mezclan en una misma importación.
+// Cada línea lleva su moneda (UYU/USD) como última columna, así que sale UN solo
+// archivo. Mezclar pesos y dólares ya no es un problema.
 //
 //   ?resumen=1           -> JSON con el resumen previo a la descarga
-//   ?moneda=UYU | USD    -> descarga el archivo de esa moneda
+//   (sin parámetros)     -> descarga todos los productos activos
+//   ?moneda=UYU | USD    -> solo esa moneda (útil para probar con un lote chico)
 export async function GET(req: Request) {
   const resultado = await requirePermiso("productos", "ver");
   if (!resultado.ok) return NextResponse.json({ error: "No autorizado." }, { status: resultado.status });
@@ -37,11 +37,12 @@ export async function GET(req: Request) {
   }
 
   const moneda = params.get("moneda");
-  if (moneda !== "UYU" && moneda !== "USD") return NextResponse.json({ error: "Indicá la moneda: UYU o USD." }, { status: 400 });
+  if (moneda !== null && moneda !== "UYU" && moneda !== "USD") return NextResponse.json({ error: "La moneda debe ser UYU o USD." }, { status: 400 });
 
-  const { texto, cantidad, nombresCortados } = archivoUruware(productos.filter((p) => p.moneda === moneda));
+  const { texto, cantidad, nombresCortados } = archivoUruware(moneda ? productos.filter((p) => p.moneda === moneda) : productos);
   const fecha = new Date().toISOString().slice(0, 10);
-  const nombre = `productos-uruware-${moneda === "UYU" ? "pesos" : "dolares"}-${fecha}.txt`;
+  const sufijo = moneda === "UYU" ? "-pesos" : moneda === "USD" ? "-dolares" : "";
+  const nombre = `productos-uruware${sufijo}-${fecha}.txt`;
 
   return new NextResponse(texto, {
     headers: {
